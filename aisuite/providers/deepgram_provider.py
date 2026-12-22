@@ -83,6 +83,12 @@ class DeepgramAudio(Audio):
             try:
                 from deepgram import PrerecordedOptions
 
+                # Remove or merge client-level options that are not valid
+                # PrerecordedOptions keyword arguments.
+                client_options = kwargs.pop("options", None)
+                if isinstance(client_options, dict):
+                    kwargs.update(client_options)
+
                 # Add model to params and set defaults
                 kwargs["model"] = model
                 kwargs.setdefault("smart_format", True)
