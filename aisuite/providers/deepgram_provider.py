@@ -7,6 +7,7 @@ import time
 from typing import Union, BinaryIO, AsyncGenerator
 
 from aisuite.provider import Provider, ASRError, Audio
+from aisuite.framework.parameter_mapper import ParameterMapper
 from aisuite.framework.message import (
     TranscriptionResult,
     Segment,
@@ -83,6 +84,13 @@ class DeepgramAudio(Audio):
             try:
                 from deepgram import PrerecordedOptions
 
+                options = kwargs.pop("options", None)
+                if options is not None:
+                    kwargs = {
+                        **ParameterMapper.map_to_deepgram(options),
+                        **kwargs,
+                    }
+
                 # Add model to params and set defaults
                 kwargs["model"] = model
                 kwargs.setdefault("smart_format", True)
@@ -121,6 +129,13 @@ class DeepgramAudio(Audio):
             try:
                 from deepgram import LiveOptions
                 from deepgram.clients.listen import LiveTranscriptionEvents
+
+                options = kwargs.pop("options", None)
+                if options is not None:
+                    kwargs = {
+                        **ParameterMapper.map_to_deepgram(options),
+                        **kwargs,
+                    }
 
                 # Load and prepare audio
                 audio_data, sample_rate = await self._load_and_prepare_audio(file)

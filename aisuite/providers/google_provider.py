@@ -24,6 +24,7 @@ from aisuite.framework.message import (
     StreamingTranscriptionChunk,
 )
 from aisuite.provider import Provider, ASRError, Audio
+from aisuite.framework.parameter_mapper import ParameterMapper
 
 
 DEFAULT_TEMPERATURE = 0.7
@@ -359,6 +360,10 @@ class GoogleAudio(Audio):
             try:
                 from google.cloud import speech
 
+                options = kwargs.pop("options", None)
+                if options is not None:
+                    kwargs = {**ParameterMapper.map_to_google(options), **kwargs}
+
                 # Set defaults
                 kwargs["model"] = model if model != "default" else "latest_long"
                 kwargs.setdefault("sample_rate_hertz", 16000)
@@ -395,6 +400,10 @@ class GoogleAudio(Audio):
             """
             try:
                 from google.cloud import speech
+
+                options = kwargs.pop("options", None)
+                if options is not None:
+                    kwargs = {**ParameterMapper.map_to_google(options), **kwargs}
 
                 # Set defaults
                 kwargs["model"] = model if model != "default" else "latest_long"
