@@ -9,7 +9,6 @@ from aisuite.providers.openai_provider import OpenaiProvider
 from aisuite.provider import ASRError
 from aisuite.framework.message import (
     TranscriptionResult,
-    TranscriptionOptions,
     StreamingTranscriptionChunk,
     Segment,
     Word,
@@ -117,13 +116,7 @@ class TestOpenAIASR:
     def test_audio_transcriptions_create_with_options(
         self, openai_provider, mock_openai_response
     ):
-        """Test audio transcription with TranscriptionOptions."""
-        options = TranscriptionOptions(
-            language="en",
-            include_word_timestamps=True,
-            enable_automatic_punctuation=True,
-        )
-
+        """Test audio transcription with provider-native options."""
         with patch(
             "builtins.open", mock_open(read_data=b"fake audio data")
         ), patch.object(
@@ -132,12 +125,20 @@ class TestOpenAIASR:
             return_value=mock_openai_response,
         ) as mock_create:
             result = openai_provider.audio.transcriptions.create(
-                model="openai:whisper-1", file="test_audio.mp3", options=options
+                model="openai:whisper-1",
+                file="test_audio.mp3",
+                language="en",
+                response_format="verbose_json",
+                timestamp_granularities=["word"],
             )
 
             mock_create.assert_called_once()
             call_kwargs = mock_create.call_args.kwargs
-            assert "language" in call_kwargs
+            # Native options are passed straight through to the OpenAI SDK.
+            assert call_kwargs["language"] == "en"
+            assert call_kwargs["response_format"] == "verbose_json"
+            assert call_kwargs["timestamp_granularities"] == ["word"]
+            assert "options" not in call_kwargs
             assert isinstance(result, TranscriptionResult)
             assert result.text == "Hello, this is a test transcription."
 
@@ -194,12 +195,6 @@ class TestOpenAIASR:
     @pytest.mark.asyncio
     async def test_timestamp_granularities_error_handling(self, openai_provider):
         """Test error handling for timestamp_granularities with incompatible response_format."""
-        options = TranscriptionOptions(
-            response_format="json",
-            stream=True,
-            timestamp_granularities=["word"],  # Now part of TranscriptionOptions
-        )
-
         with patch("builtins.open", mock_open(read_data=b"fake audio data")):
             with pytest.raises(
                 ASRError,
@@ -209,7 +204,8 @@ class TestOpenAIASR:
                 result = openai_provider.audio.transcriptions.create_stream_output(
                     model="openai:gpt-4o-mini-transcribe",
                     file="test_audio.mp3",
-                    options=options,
+                    response_format="json",
+                    timestamp_granularities=["word"],
                 )
                 # Consume the async generator to trigger the validation
                 async for _ in result:
