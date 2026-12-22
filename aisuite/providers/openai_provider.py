@@ -1,6 +1,6 @@
 import openai
 import os
-from typing import Union, BinaryIO, AsyncGenerator
+from typing import Union, BinaryIO, AsyncGenerator, Optional
 from aisuite.provider import Provider, LLMError, ASRError, Audio
 from aisuite.providers.message_converter import OpenAICompliantMessageConverter
 from aisuite.framework.message import (
@@ -8,7 +8,9 @@ from aisuite.framework.message import (
     Segment,
     Word,
     StreamingTranscriptionChunk,
+    TranscriptionOptions,
 )
+from aisuite.framework.parameter_mapper import ParameterMapper
 
 
 class OpenaiProvider(Provider):
@@ -69,6 +71,7 @@ class OpenAIAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> TranscriptionResult:
             """
@@ -78,20 +81,29 @@ class OpenAIAudio(Audio):
             This is a simple pass-through to the OpenAI API.
             """
             try:
+                # Support both the legacy TranscriptionOptions object and
+                # direct provider parameters.  The latter is the public path
+                # used by the Client after parameter validation/mapping.
+                if options is not None:
+                    api_params = ParameterMapper.map_to_openai(options)
+                    api_params.update(kwargs)
+                else:
+                    api_params = kwargs
+
                 # Handle timestamp_granularities requirement
-                if "timestamp_granularities" in kwargs:
+                if "timestamp_granularities" in api_params:
                     # OpenAI requires verbose_json format for timestamp_granularities
-                    kwargs["response_format"] = "verbose_json"
+                    api_params["response_format"] = "verbose_json"
 
                 # Handle file input
                 if isinstance(file, str):
                     with open(file, "rb") as audio_file:
                         response = self.client.audio.transcriptions.create(
-                            file=audio_file, model=model, **kwargs
+                            file=audio_file, model=model, **api_params
                         )
                 else:
                     response = self.client.audio.transcriptions.create(
-                        file=file, model=model, **kwargs
+                        file=file, model=model, **api_params
                     )
 
                 return self._parse_openai_response(response)
@@ -103,6 +115,7 @@ class OpenAIAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> AsyncGenerator[StreamingTranscriptionChunk, None]:
             """
@@ -112,33 +125,41 @@ class OpenAIAudio(Audio):
             This is a simple pass-through to the OpenAI API with streaming enabled.
             """
             try:
+                # Support both the legacy TranscriptionOptions object and
+                # direct provider parameters.
+                if options is not None:
+                    api_params = ParameterMapper.map_to_openai(options)
+                    api_params.update(kwargs)
+                else:
+                    api_params = kwargs
+
                 # Enable streaming
-                kwargs["stream"] = True
+                api_params["stream"] = True
 
                 # Handle timestamp_granularities requirement
-                if "timestamp_granularities" in kwargs:
+                if "timestamp_granularities" in api_params:
                     # OpenAI requires verbose_json format for timestamp_granularities
                     if (
-                        "response_format" in kwargs
-                        and kwargs["response_format"] != "verbose_json"
+                        "response_format" in api_params
+                        and api_params["response_format"] != "verbose_json"
                     ):
                         raise ASRError(
                             f"OpenAI timestamp_granularities requires response_format='verbose_json', "
-                            f"but got '{kwargs['response_format']}'. "
+                            f"but got '{api_params['response_format']}'. "
                             f"Either remove timestamp_granularities or use response_format='verbose_json'."
                         )
                     else:
-                        kwargs["response_format"] = "verbose_json"
+                        api_params["response_format"] = "verbose_json"
 
                 try:
                     if isinstance(file, str):
                         with open(file, "rb") as audio_file:
                             response_stream = self.client.audio.transcriptions.create(
-                                file=audio_file, model=model, **kwargs
+                                file=audio_file, model=model, **api_params
                             )
                     else:
                         response_stream = self.client.audio.transcriptions.create(
-                            file=file, model=model, **kwargs
+                            file=file, model=model, **api_params
                         )
 
                     # Process streaming response - handle event types

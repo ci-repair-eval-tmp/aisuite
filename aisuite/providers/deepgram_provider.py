@@ -4,7 +4,7 @@ import numpy as np
 import queue
 import threading
 import time
-from typing import Union, BinaryIO, AsyncGenerator
+from typing import Union, BinaryIO, AsyncGenerator, Optional
 
 from aisuite.provider import Provider, ASRError, Audio
 from aisuite.framework.message import (
@@ -14,7 +14,9 @@ from aisuite.framework.message import (
     Alternative,
     Channel,
     StreamingTranscriptionChunk,
+    TranscriptionOptions,
 )
+from aisuite.framework.parameter_mapper import ParameterMapper
 
 
 class DeepgramProvider(Provider):
@@ -72,6 +74,7 @@ class DeepgramAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> TranscriptionResult:
             """
@@ -83,13 +86,22 @@ class DeepgramAudio(Audio):
             try:
                 from deepgram import PrerecordedOptions
 
-                # Add model to params and set defaults
-                kwargs["model"] = model
-                kwargs.setdefault("smart_format", True)
-                kwargs.setdefault("punctuate", True)
-                kwargs.setdefault("language", "en")
+                # Support both the legacy TranscriptionOptions object and
+                # direct provider parameters.  The latter is the public path
+                # used by the Client after parameter validation/mapping.
+                if options is not None:
+                    api_params = ParameterMapper.map_to_deepgram(options)
+                    api_params.update(kwargs)
+                else:
+                    api_params = kwargs
 
-                deepgram_options = PrerecordedOptions(**kwargs)
+                # Add model to params and set defaults
+                api_params["model"] = model
+                api_params.setdefault("smart_format", True)
+                api_params.setdefault("punctuate", True)
+                api_params.setdefault("language", "en")
+
+                deepgram_options = PrerecordedOptions(**api_params)
                 payload = self._prepare_audio_payload(file)
 
                 response = self.client.listen.rest.v("1").transcribe_file(
@@ -109,6 +121,7 @@ class DeepgramAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             chunk_size_minutes: float = 3.0,
             **kwargs,
         ) -> AsyncGenerator[StreamingTranscriptionChunk, None]:
@@ -142,22 +155,31 @@ class DeepgramAudio(Audio):
                         )
                         chunks.append(audio_data[start_sample:end_sample])
 
+                # Support both the legacy TranscriptionOptions object and
+                # direct provider parameters.
+                if options is not None:
+                    api_params = ParameterMapper.map_to_deepgram(options)
+                    api_params.update(kwargs)
+                else:
+                    api_params = kwargs
+
                 # Setup API parameters
-                kwargs["model"] = model
-                kwargs.setdefault("smart_format", True)
-                kwargs.setdefault("punctuate", True)
-                kwargs.setdefault("language", "en")
-                kwargs["interim_results"] = True  # Enable interim results for streaming
+                api_params["model"] = model
+                api_params.setdefault("smart_format", True)
+                api_params.setdefault("punctuate", True)
+                api_params.setdefault("language", "en")
+                # Enable interim results for streaming
+                api_params["interim_results"] = True
 
                 # Remove parameters not supported by LiveOptions (streaming)
-                kwargs.pop("utterances", None)
+                api_params.pop("utterances", None)
 
                 # Add critical audio format parameters
-                kwargs["encoding"] = "linear16"  # PCM16 format
-                kwargs["sample_rate"] = 16000  # Match our target sample rate
-                kwargs["channels"] = 1  # Mono audio
+                api_params["encoding"] = "linear16"  # PCM16 format
+                api_params["sample_rate"] = 16000  # Match our target sample rate
+                api_params["channels"] = 1  # Mono audio
 
-                live_options = LiveOptions(**kwargs)
+                live_options = LiveOptions(**api_params)
 
                 # Create single connection for all chunks
                 connection = self.client.listen.websocket.v("1")

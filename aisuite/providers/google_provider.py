@@ -22,7 +22,9 @@ from aisuite.framework.message import (
     Segment,
     Alternative,
     StreamingTranscriptionChunk,
+    TranscriptionOptions,
 )
+from aisuite.framework.parameter_mapper import ParameterMapper
 from aisuite.provider import Provider, ASRError, Audio
 
 
@@ -348,6 +350,7 @@ class GoogleAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> TranscriptionResult:
             """
@@ -359,14 +362,23 @@ class GoogleAudio(Audio):
             try:
                 from google.cloud import speech
 
+                # Support both the legacy TranscriptionOptions object and
+                # direct provider parameters.  The latter is the public path
+                # used by the Client after parameter validation/mapping.
+                if options is not None:
+                    api_params = ParameterMapper.map_to_google(options)
+                    api_params.update(kwargs)
+                else:
+                    api_params = kwargs
+
                 # Set defaults
-                kwargs["model"] = model if model != "default" else "latest_long"
-                kwargs.setdefault("sample_rate_hertz", 16000)
-                kwargs.setdefault("enable_automatic_punctuation", True)
+                api_params["model"] = model if model != "default" else "latest_long"
+                api_params.setdefault("sample_rate_hertz", 16000)
+                api_params.setdefault("enable_automatic_punctuation", True)
 
                 audio_data = self._read_audio_data(file)
                 audio = speech.RecognitionAudio(content=audio_data)
-                config = self._build_recognition_config(kwargs, speech, file)
+                config = self._build_recognition_config(api_params, speech, file)
 
                 response = self.provider.speech_client.recognize(
                     config=config, audio=audio
@@ -385,6 +397,7 @@ class GoogleAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> AsyncGenerator[StreamingTranscriptionChunk, None]:
             """
@@ -396,12 +409,20 @@ class GoogleAudio(Audio):
             try:
                 from google.cloud import speech
 
-                # Set defaults
-                kwargs["model"] = model if model != "default" else "latest_long"
-                kwargs.setdefault("sample_rate_hertz", 16000)
-                kwargs.setdefault("enable_automatic_punctuation", True)
+                # Support both the legacy TranscriptionOptions object and
+                # direct provider parameters.
+                if options is not None:
+                    api_params = ParameterMapper.map_to_google(options)
+                    api_params.update(kwargs)
+                else:
+                    api_params = kwargs
 
-                config = self._build_recognition_config(kwargs, speech, file)
+                # Set defaults
+                api_params["model"] = model if model != "default" else "latest_long"
+                api_params.setdefault("sample_rate_hertz", 16000)
+                api_params.setdefault("enable_automatic_punctuation", True)
+
+                config = self._build_recognition_config(api_params, speech, file)
                 streaming_config = speech.StreamingRecognitionConfig(
                     config=config, interim_results=True, single_utterance=False
                 )
