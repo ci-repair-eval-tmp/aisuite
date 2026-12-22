@@ -15,6 +15,7 @@ from aisuite.framework.message import (
     Channel,
     StreamingTranscriptionChunk,
 )
+from aisuite.framework.parameter_mapper import ParameterMapper
 
 
 class DeepgramProvider(Provider):
@@ -81,6 +82,11 @@ class DeepgramAudio(Audio):
             This is a simple pass-through to the Deepgram API.
             """
             try:
+                # Support callers that pass a legacy TranscriptionOptions object
+                options = kwargs.pop("options", None)
+                if options is not None:
+                    kwargs = {**ParameterMapper.map_to_deepgram(options), **kwargs}
+
                 from deepgram import PrerecordedOptions
 
                 # Add model to params and set defaults
@@ -119,6 +125,11 @@ class DeepgramAudio(Audio):
             This implementation handles audio chunking and streaming.
             """
             try:
+                # Support callers that pass a legacy TranscriptionOptions object
+                options = kwargs.pop("options", None)
+                if options is not None:
+                    kwargs = {**ParameterMapper.map_to_deepgram(options), **kwargs}
+
                 from deepgram import LiveOptions
                 from deepgram.clients.listen import LiveTranscriptionEvents
 
