@@ -350,6 +350,7 @@ class Transcriptions:
         supported_providers = ProviderFactory.get_supported_providers()
         if provider_key not in supported_providers:
             raise ValueError(
+                f"Provider '{provider_key}' is not available. "
                 f"Invalid provider key '{provider_key}'. "
                 f"Supported providers: {supported_providers}"
             )
