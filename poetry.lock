@@ -7325,4 +7325,4 @@ watsonx = ["ibm-watsonx-ai"]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.10"
-content-hash = "0a66d64808a3e745f590f74166d57fb1eb86eaeac3d4e84896de0f38ff39a8c6"
+content-hash = "57c710b3f19b898323416be1424197a33c82da2822cebfbdeea11a5c40560ab5"
