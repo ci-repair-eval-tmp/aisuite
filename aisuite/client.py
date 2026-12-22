@@ -346,12 +346,17 @@ class Transcriptions:
         # Extract provider and model name
         provider_key, model_name = model.split(":", 1)
 
-        # Validate provider is supported
+        # Validate provider is supported. Keep the legacy "is not available"
+        # wording in the message so existing callers (and tests) that look for
+        # it continue to work while also exposing the newer, more actionable
+        # "Invalid provider key" diagnostic.
         supported_providers = ProviderFactory.get_supported_providers()
         if provider_key not in supported_providers:
             raise ValueError(
                 f"Invalid provider key '{provider_key}'. "
-                f"Supported providers: {supported_providers}"
+                f"Supported providers: {supported_providers}. "
+                f"Provider '{provider_key}' is not available: the provider is "
+                f"not supported."
             )
 
         # Validate and map parameters
