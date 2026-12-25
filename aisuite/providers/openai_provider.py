@@ -1,14 +1,16 @@
 import openai
 import os
-from typing import Union, BinaryIO, AsyncGenerator
+from typing import Union, BinaryIO, AsyncGenerator, Optional
 from aisuite.provider import Provider, LLMError, ASRError, Audio
 from aisuite.providers.message_converter import OpenAICompliantMessageConverter
 from aisuite.framework.message import (
     TranscriptionResult,
+    TranscriptionOptions,
     Segment,
     Word,
     StreamingTranscriptionChunk,
 )
+from aisuite.framework.parameter_mapper import ParameterMapper
 
 
 class OpenaiProvider(Provider):
@@ -69,15 +71,20 @@ class OpenAIAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> TranscriptionResult:
             """
             Create audio transcription using OpenAI Whisper API.
 
             All parameters are already validated and mapped by the Client layer.
-            This is a simple pass-through to the OpenAI API.
+            For backward compatibility, a unified ``TranscriptionOptions`` object
+            may also be supplied and is mapped to OpenAI parameters.
             """
             try:
+                if options is not None:
+                    kwargs = {**ParameterMapper.map_to_openai(options), **kwargs}
+
                 # Handle timestamp_granularities requirement
                 if "timestamp_granularities" in kwargs:
                     # OpenAI requires verbose_json format for timestamp_granularities
@@ -103,15 +110,20 @@ class OpenAIAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> AsyncGenerator[StreamingTranscriptionChunk, None]:
             """
             Create streaming audio transcription using OpenAI Whisper API.
 
             All parameters are already validated and mapped by the Client layer.
-            This is a simple pass-through to the OpenAI API with streaming enabled.
+            For backward compatibility, a unified ``TranscriptionOptions`` object
+            may also be supplied and is mapped to OpenAI parameters.
             """
             try:
+                if options is not None:
+                    kwargs = {**ParameterMapper.map_to_openai(options), **kwargs}
+
                 # Enable streaming
                 kwargs["stream"] = True
 

@@ -351,7 +351,8 @@ class Transcriptions:
         if provider_key not in supported_providers:
             raise ValueError(
                 f"Invalid provider key '{provider_key}'. "
-                f"Supported providers: {supported_providers}"
+                f"Supported providers: {supported_providers}. "
+                f"Provider '{provider_key}' is not available for transcription."
             )
 
         # Validate and map parameters
