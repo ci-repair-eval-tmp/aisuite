@@ -22,7 +22,9 @@ from aisuite.framework.message import (
     Segment,
     Alternative,
     StreamingTranscriptionChunk,
+    TranscriptionOptions,
 )
+from aisuite.framework.parameter_mapper import ParameterMapper
 from aisuite.provider import Provider, ASRError, Audio
 
 
@@ -348,16 +350,25 @@ class GoogleAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> TranscriptionResult:
             """
             Create audio transcription using Google Cloud Speech-to-Text API.
 
             All parameters are already validated and mapped by the Client layer.
-            This is a simple pass-through to the Google API.
+            This is a simple pass-through to the Google API. A unified
+            ``TranscriptionOptions`` instance is also accepted for backwards
+            compatibility and mapped to Google parameters.
             """
             try:
                 from google.cloud import speech
+
+                # Translate unified options (if any) into provider parameters
+                if options is not None:
+                    mapped_params = ParameterMapper.map_to_google(options)
+                    mapped_params.update(kwargs)
+                    kwargs = mapped_params
 
                 # Set defaults
                 kwargs["model"] = model if model != "default" else "latest_long"
@@ -385,16 +396,25 @@ class GoogleAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> AsyncGenerator[StreamingTranscriptionChunk, None]:
             """
             Create streaming audio transcription using Google Cloud Speech-to-Text API.
 
             All parameters are already validated and mapped by the Client layer.
-            This implementation handles streaming with Google's API.
+            This implementation handles streaming with Google's API. A unified
+            ``TranscriptionOptions`` instance is also accepted for backwards
+            compatibility and mapped to Google parameters.
             """
             try:
                 from google.cloud import speech
+
+                # Translate unified options (if any) into provider parameters
+                if options is not None:
+                    mapped_params = ParameterMapper.map_to_google(options)
+                    mapped_params.update(kwargs)
+                    kwargs = mapped_params
 
                 # Set defaults
                 kwargs["model"] = model if model != "default" else "latest_long"

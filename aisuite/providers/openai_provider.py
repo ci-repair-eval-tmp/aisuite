@@ -1,6 +1,6 @@
 import openai
 import os
-from typing import Union, BinaryIO, AsyncGenerator
+from typing import Union, BinaryIO, AsyncGenerator, Optional
 from aisuite.provider import Provider, LLMError, ASRError, Audio
 from aisuite.providers.message_converter import OpenAICompliantMessageConverter
 from aisuite.framework.message import (
@@ -8,7 +8,9 @@ from aisuite.framework.message import (
     Segment,
     Word,
     StreamingTranscriptionChunk,
+    TranscriptionOptions,
 )
+from aisuite.framework.parameter_mapper import ParameterMapper
 
 
 class OpenaiProvider(Provider):
@@ -69,15 +71,24 @@ class OpenAIAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> TranscriptionResult:
             """
             Create audio transcription using OpenAI Whisper API.
 
             All parameters are already validated and mapped by the Client layer.
-            This is a simple pass-through to the OpenAI API.
+            This is a simple pass-through to the OpenAI API. A unified
+            ``TranscriptionOptions`` instance is also accepted for backwards
+            compatibility and mapped to OpenAI parameters.
             """
             try:
+                # Translate unified options (if any) into provider parameters
+                if options is not None:
+                    mapped_params = ParameterMapper.map_to_openai(options)
+                    mapped_params.update(kwargs)
+                    kwargs = mapped_params
+
                 # Handle timestamp_granularities requirement
                 if "timestamp_granularities" in kwargs:
                     # OpenAI requires verbose_json format for timestamp_granularities
@@ -103,6 +114,7 @@ class OpenAIAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> AsyncGenerator[StreamingTranscriptionChunk, None]:
             """
@@ -110,8 +122,16 @@ class OpenAIAudio(Audio):
 
             All parameters are already validated and mapped by the Client layer.
             This is a simple pass-through to the OpenAI API with streaming enabled.
+            A unified ``TranscriptionOptions`` instance is also accepted for
+            backwards compatibility and mapped to OpenAI parameters.
             """
             try:
+                # Translate unified options (if any) into provider parameters
+                if options is not None:
+                    mapped_params = ParameterMapper.map_to_openai(options)
+                    mapped_params.update(kwargs)
+                    kwargs = mapped_params
+
                 # Enable streaming
                 kwargs["stream"] = True
 

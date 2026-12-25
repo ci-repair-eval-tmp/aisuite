@@ -4,7 +4,7 @@ import numpy as np
 import queue
 import threading
 import time
-from typing import Union, BinaryIO, AsyncGenerator
+from typing import Union, BinaryIO, AsyncGenerator, Optional
 
 from aisuite.provider import Provider, ASRError, Audio
 from aisuite.framework.message import (
@@ -14,7 +14,9 @@ from aisuite.framework.message import (
     Alternative,
     Channel,
     StreamingTranscriptionChunk,
+    TranscriptionOptions,
 )
+from aisuite.framework.parameter_mapper import ParameterMapper
 
 
 class DeepgramProvider(Provider):
@@ -72,16 +74,25 @@ class DeepgramAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> TranscriptionResult:
             """
             Create audio transcription using Deepgram SDK.
 
             All parameters are already validated and mapped by the Client layer.
-            This is a simple pass-through to the Deepgram API.
+            This is a simple pass-through to the Deepgram API. A unified
+            ``TranscriptionOptions`` instance is also accepted for backwards
+            compatibility and mapped to Deepgram parameters.
             """
             try:
                 from deepgram import PrerecordedOptions
+
+                # Translate unified options (if any) into provider parameters
+                if options is not None:
+                    mapped_params = ParameterMapper.map_to_deepgram(options)
+                    mapped_params.update(kwargs)
+                    kwargs = mapped_params
 
                 # Add model to params and set defaults
                 kwargs["model"] = model
@@ -110,17 +121,26 @@ class DeepgramAudio(Audio):
             model: str,
             file: Union[str, BinaryIO],
             chunk_size_minutes: float = 3.0,
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> AsyncGenerator[StreamingTranscriptionChunk, None]:
             """
             Create streaming audio transcription using Deepgram SDK with chunked processing.
 
             All parameters are already validated and mapped by the Client layer.
-            This implementation handles audio chunking and streaming.
+            This implementation handles audio chunking and streaming. A unified
+            ``TranscriptionOptions`` instance is also accepted for backwards
+            compatibility and mapped to Deepgram parameters.
             """
             try:
                 from deepgram import LiveOptions
                 from deepgram.clients.listen import LiveTranscriptionEvents
+
+                # Translate unified options (if any) into provider parameters
+                if options is not None:
+                    mapped_params = ParameterMapper.map_to_deepgram(options)
+                    mapped_params.update(kwargs)
+                    kwargs = mapped_params
 
                 # Load and prepare audio
                 audio_data, sample_rate = await self._load_and_prepare_audio(file)
