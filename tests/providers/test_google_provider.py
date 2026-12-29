@@ -10,7 +10,6 @@ from aisuite.providers.google_provider import GoogleProvider
 from aisuite.provider import ASRError
 from aisuite.framework.message import (
     TranscriptionResult,
-    TranscriptionOptions,
     StreamingTranscriptionChunk,
 )
 from vertexai.generative_models import Content, Part
@@ -234,27 +233,29 @@ class TestGoogleASR:
         assert isinstance(result, TranscriptionResult)
         assert result.text == "Hello, this is a test transcription."
 
-    def test_audio_transcriptions_create_with_options(
+    def test_audio_transcriptions_create_with_native_params(
         self, mock_google_speech_response
     ):
-        """Test audio transcription with TranscriptionOptions."""
+        """Test audio transcription passes native Google speech parameters through."""
         google_provider = GoogleProvider()
         mock_client = MagicMock()
         mock_client.recognize.return_value = mock_google_speech_response
         google_provider._speech_client = mock_client
 
-        options = TranscriptionOptions(
-            language="en",
-            enable_automatic_punctuation=True,
-            include_word_timestamps=True,
-        )
-
         with patch("builtins.open", mock_open(read_data=b"fake audio data")):
             result = google_provider.audio.transcriptions.create(
-                model="google:latest_long", file="test_audio.wav", options=options
+                model="google:latest_long",
+                file="test_audio.wav",
+                language_code="en-US",
+                enable_automatic_punctuation=True,
+                enable_word_time_offsets=True,
             )
 
             mock_client.recognize.assert_called_once()
+            config = mock_client.recognize.call_args.kwargs["config"]
+            assert config.language_code == "en-US"
+            assert config.enable_automatic_punctuation is True
+            assert config.enable_word_time_offsets is True
             assert isinstance(result, TranscriptionResult)
             assert result.text == "Hello, this is a test transcription."
 
