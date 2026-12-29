@@ -1,6 +1,5 @@
 import os
 import json
-import numpy as np
 import queue
 import threading
 import time
@@ -17,6 +16,23 @@ from aisuite.framework.message import (
     StreamingTranscriptionChunk,
 )
 from aisuite.framework.parameter_mapper import ParameterMapper
+
+
+def _require_numpy():
+    """Return the numpy module, or raise an actionable ASRError.
+
+    numpy is only needed by the streaming transcription code path, so it is
+    imported lazily: importing this provider must not fail just because the
+    optional audio dependencies are absent.
+    """
+    try:
+        import numpy as np
+    except ImportError:
+        raise ASRError(
+            "numpy is required for streaming audio transcription. "
+            "Install it with: pip install numpy"
+        )
+    return np
 
 
 class DeepgramProvider(Provider):
@@ -110,6 +126,8 @@ class DeepgramAudio(Audio):
             try:
                 from deepgram import LiveOptions
                 from deepgram.clients.listen import LiveTranscriptionEvents
+
+                np = _require_numpy()
 
                 # Load and prepare audio
                 audio_data, sample_rate = await self._load_and_prepare_audio(file)
@@ -282,7 +300,7 @@ class DeepgramAudio(Audio):
 
         async def _load_and_prepare_audio(
             self, file: Union[str, BinaryIO]
-        ) -> tuple[np.ndarray, int]:
+        ) -> "tuple[np.ndarray, int]":
             """Load and prepare audio file for streaming.
 
             Conversions performed only when necessary:
@@ -297,6 +315,8 @@ class DeepgramAudio(Audio):
                     raise ASRError(
                         "soundfile is required for audio processing. Install with: pip install soundfile"
                     )
+
+                np = _require_numpy()
 
                 if isinstance(file, str):
                     audio_data, original_sample_rate = sf.read(file)
@@ -338,8 +358,9 @@ class DeepgramAudio(Audio):
                     raise
                 raise ASRError(f"Error loading audio file: {e}")
 
-        def _send_audio_chunk(self, connection, audio_chunk: np.ndarray) -> None:
+        def _send_audio_chunk(self, connection, audio_chunk: "np.ndarray") -> None:
             """Send audio chunk data through the connection."""
+            np = _require_numpy()
             streaming_chunk_size = 8000  # Match reference BLOCKSIZE (~0.5s @16kHz mono)
             send_delay = 0.01
 
