@@ -4,7 +4,7 @@ import numpy as np
 import queue
 import threading
 import time
-from typing import Union, BinaryIO, AsyncGenerator
+from typing import Union, BinaryIO, AsyncGenerator, Optional
 
 from aisuite.provider import Provider, ASRError, Audio
 from aisuite.framework.message import (
@@ -13,8 +13,10 @@ from aisuite.framework.message import (
     Word,
     Alternative,
     Channel,
+    TranscriptionOptions,
     StreamingTranscriptionChunk,
 )
+from aisuite.framework.parameter_mapper import ParameterMapper
 
 
 class DeepgramProvider(Provider):
@@ -72,6 +74,7 @@ class DeepgramAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> TranscriptionResult:
             """
@@ -82,6 +85,9 @@ class DeepgramAudio(Audio):
             """
             try:
                 from deepgram import PrerecordedOptions
+
+                if options is not None:
+                    kwargs = {**ParameterMapper.map_to_deepgram(options), **kwargs}
 
                 # Add model to params and set defaults
                 kwargs["model"] = model
@@ -109,6 +115,7 @@ class DeepgramAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             chunk_size_minutes: float = 3.0,
             **kwargs,
         ) -> AsyncGenerator[StreamingTranscriptionChunk, None]:
@@ -143,6 +150,9 @@ class DeepgramAudio(Audio):
                         chunks.append(audio_data[start_sample:end_sample])
 
                 # Setup API parameters
+                if options is not None:
+                    kwargs = {**ParameterMapper.map_to_deepgram(options), **kwargs}
+
                 kwargs["model"] = model
                 kwargs.setdefault("smart_format", True)
                 kwargs.setdefault("punctuate", True)

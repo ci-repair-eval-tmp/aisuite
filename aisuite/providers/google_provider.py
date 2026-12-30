@@ -21,8 +21,10 @@ from aisuite.framework.message import (
     Word,
     Segment,
     Alternative,
+    TranscriptionOptions,
     StreamingTranscriptionChunk,
 )
+from aisuite.framework.parameter_mapper import ParameterMapper
 from aisuite.provider import Provider, ASRError, Audio
 
 
@@ -348,6 +350,7 @@ class GoogleAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> TranscriptionResult:
             """
@@ -358,6 +361,9 @@ class GoogleAudio(Audio):
             """
             try:
                 from google.cloud import speech
+
+                if options is not None:
+                    kwargs = {**ParameterMapper.map_to_google(options), **kwargs}
 
                 # Set defaults
                 kwargs["model"] = model if model != "default" else "latest_long"
@@ -385,6 +391,7 @@ class GoogleAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> AsyncGenerator[StreamingTranscriptionChunk, None]:
             """
@@ -395,6 +402,9 @@ class GoogleAudio(Audio):
             """
             try:
                 from google.cloud import speech
+
+                if options is not None:
+                    kwargs = {**ParameterMapper.map_to_google(options), **kwargs}
 
                 # Set defaults
                 kwargs["model"] = model if model != "default" else "latest_long"
