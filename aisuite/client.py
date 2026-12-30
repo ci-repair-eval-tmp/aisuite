@@ -3,6 +3,7 @@ import os
 from .utils.tools import Tools
 from typing import Union, BinaryIO, Optional, Any, Literal
 from .framework.message import (
+    TranscriptionOptions,
     TranscriptionResponse,
 )
 from .framework.asr_params import ParamValidator
@@ -292,6 +293,7 @@ class Transcriptions:
         *,
         model: str,
         file: Union[str, BinaryIO],
+        options: Optional[TranscriptionOptions] = None,
         **kwargs,
     ) -> TranscriptionResponse:
         """
@@ -350,7 +352,7 @@ class Transcriptions:
         supported_providers = ProviderFactory.get_supported_providers()
         if provider_key not in supported_providers:
             raise ValueError(
-                f"Invalid provider key '{provider_key}'. "
+                f"Provider '{provider_key}' is not available. "
                 f"Supported providers: {supported_providers}"
             )
 
@@ -381,6 +383,12 @@ class Transcriptions:
 
         # Determine if streaming is requested
         should_stream = validated_params.get("stream", False)
+        if options is not None and options.stream is not None:
+            should_stream = options.stream
+
+        # Preserve the legacy provider call contract only when an options object
+        # was supplied.  The pass-through API should not add an ``options`` key.
+        options_kwargs = {"options": options} if options is not None else {}
 
         # Delegate to provider implementation
         try:
@@ -390,7 +398,7 @@ class Transcriptions:
                     provider.audio.transcriptions, "create_stream_output"
                 ):
                     return provider.audio.transcriptions.create_stream_output(
-                        model_name, file, **validated_params
+                        model_name, file, **options_kwargs, **validated_params
                     )
                 else:
                     raise ValueError(
@@ -402,7 +410,7 @@ class Transcriptions:
                     provider.audio.transcriptions, "create"
                 ):
                     return provider.audio.transcriptions.create(
-                        model_name, file, **validated_params
+                        model_name, file, **options_kwargs, **validated_params
                     )
                 else:
                     raise ValueError(
