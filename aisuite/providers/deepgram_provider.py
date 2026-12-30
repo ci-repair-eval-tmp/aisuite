@@ -294,16 +294,32 @@ class DeepgramAudio(Audio):
                 try:
                     import soundfile as sf
                 except ImportError:
-                    raise ASRError(
-                        "soundfile is required for audio processing. Install with: pip install soundfile"
-                    )
+                    sf = None
 
-                if isinstance(file, str):
+                if sf is not None:
                     audio_data, original_sample_rate = sf.read(file)
+                    audio_data = np.asarray(audio_data, dtype=np.float32)
                 else:
-                    audio_data, original_sample_rate = sf.read(file)
+                    try:
+                        from scipy.io import wavfile
+                    except ImportError:
+                        raise ASRError(
+                            "soundfile or scipy is required for audio processing. "
+                            "Install with: pip install soundfile scipy"
+                        )
 
-                audio_data = np.asarray(audio_data, dtype=np.float32)
+                    original_sample_rate, audio_data = wavfile.read(file)
+                    if np.issubdtype(audio_data.dtype, np.integer):
+                        if audio_data.dtype == np.uint8:
+                            audio_data = (
+                                audio_data.astype(np.float32) - 128.0
+                            ) / 128.0
+                        else:
+                            audio_data = audio_data.astype(np.float32) / float(
+                                np.iinfo(audio_data.dtype).max
+                            )
+                    else:
+                        audio_data = np.asarray(audio_data, dtype=np.float32)
 
                 # Convert to mono if stereo
                 if len(audio_data.shape) > 1:
