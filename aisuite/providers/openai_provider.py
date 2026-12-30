@@ -9,6 +9,7 @@ from aisuite.framework.message import (
     Word,
     StreamingTranscriptionChunk,
 )
+from aisuite.framework.parameter_mapper import ParameterMapper
 
 
 class OpenaiProvider(Provider):
@@ -78,6 +79,14 @@ class OpenAIAudio(Audio):
             This is a simple pass-through to the OpenAI API.
             """
             try:
+                # Expand a legacy unified options object into provider kwargs.
+                if "options" in kwargs:
+                    options = kwargs.pop("options")
+                    if options is not None:
+                        mapped = ParameterMapper.map_to_openai(options)
+                        mapped.update(kwargs)
+                        kwargs = mapped
+
                 # Handle timestamp_granularities requirement
                 if "timestamp_granularities" in kwargs:
                     # OpenAI requires verbose_json format for timestamp_granularities

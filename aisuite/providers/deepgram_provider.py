@@ -15,6 +15,7 @@ from aisuite.framework.message import (
     Channel,
     StreamingTranscriptionChunk,
 )
+from aisuite.framework.parameter_mapper import ParameterMapper
 
 
 class DeepgramProvider(Provider):
@@ -82,6 +83,14 @@ class DeepgramAudio(Audio):
             """
             try:
                 from deepgram import PrerecordedOptions
+
+                # Expand a legacy unified options object into provider kwargs.
+                if "options" in kwargs:
+                    options = kwargs.pop("options")
+                    if options is not None:
+                        mapped = ParameterMapper.map_to_deepgram(options)
+                        mapped.update(kwargs)
+                        kwargs = mapped
 
                 # Add model to params and set defaults
                 kwargs["model"] = model
