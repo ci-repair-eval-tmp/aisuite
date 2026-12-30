@@ -3,6 +3,7 @@ import os
 from typing import Union, BinaryIO, AsyncGenerator
 from aisuite.provider import Provider, LLMError, ASRError, Audio
 from aisuite.providers.message_converter import OpenAICompliantMessageConverter
+from aisuite.framework.parameter_mapper import ParameterMapper
 from aisuite.framework.message import (
     TranscriptionResult,
     Segment,
@@ -78,6 +79,12 @@ class OpenAIAudio(Audio):
             This is a simple pass-through to the OpenAI API.
             """
             try:
+                # Support a TranscriptionOptions instance passed directly to the
+                # provider (legacy API), mapping it to OpenAI SDK parameters.
+                options = kwargs.pop("options", None)
+                if options is not None:
+                    kwargs = ParameterMapper.map_to_openai(options)
+
                 # Handle timestamp_granularities requirement
                 if "timestamp_granularities" in kwargs:
                     # OpenAI requires verbose_json format for timestamp_granularities
@@ -112,6 +119,12 @@ class OpenAIAudio(Audio):
             This is a simple pass-through to the OpenAI API with streaming enabled.
             """
             try:
+                # Support a TranscriptionOptions instance passed directly to the
+                # provider (legacy API), mapping it to OpenAI SDK parameters.
+                options = kwargs.pop("options", None)
+                if options is not None:
+                    kwargs = ParameterMapper.map_to_openai(options)
+
                 # Enable streaming
                 kwargs["stream"] = True
 
