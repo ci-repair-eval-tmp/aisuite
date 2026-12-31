@@ -114,16 +114,10 @@ class TestOpenAIASR:
             assert isinstance(result, TranscriptionResult)
             assert result.text == "Hello, this is a test transcription."
 
-    def test_audio_transcriptions_create_with_options(
+    def test_audio_transcriptions_create_with_provider_params(
         self, openai_provider, mock_openai_response
     ):
-        """Test audio transcription with TranscriptionOptions."""
-        options = TranscriptionOptions(
-            language="en",
-            include_word_timestamps=True,
-            enable_automatic_punctuation=True,
-        )
-
+        """Test audio transcription with OpenAI-native parameters passed through."""
         with patch(
             "builtins.open", mock_open(read_data=b"fake audio data")
         ), patch.object(
@@ -132,12 +126,16 @@ class TestOpenAIASR:
             return_value=mock_openai_response,
         ) as mock_create:
             result = openai_provider.audio.transcriptions.create(
-                model="openai:whisper-1", file="test_audio.mp3", options=options
+                model="openai:whisper-1",
+                file="test_audio.mp3",
+                language="en",
+                response_format="json",
             )
 
             mock_create.assert_called_once()
             call_kwargs = mock_create.call_args.kwargs
-            assert "language" in call_kwargs
+            assert call_kwargs["language"] == "en"
+            assert call_kwargs["response_format"] == "json"
             assert isinstance(result, TranscriptionResult)
             assert result.text == "Hello, this is a test transcription."
 
