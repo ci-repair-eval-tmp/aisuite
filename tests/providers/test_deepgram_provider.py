@@ -9,7 +9,6 @@ from aisuite.providers.deepgram_provider import DeepgramProvider
 from aisuite.provider import ASRError
 from aisuite.framework.message import (
     TranscriptionResult,
-    TranscriptionOptions,
     StreamingTranscriptionChunk,
 )
 
@@ -119,19 +118,17 @@ class TestDeepgramProvider:
     def test_audio_transcriptions_create_with_options(
         self, deepgram_provider, mock_deepgram_response
     ):
-        """Test audio transcription with TranscriptionOptions."""
-        options = TranscriptionOptions(
-            language="en",
-            enable_speaker_diarization=True,
-            enable_automatic_punctuation=True,
-        )
-
+        """Test audio transcription with pass-through parameters."""
         with patch("builtins.open", mock_open(read_data=b"fake audio data")), patch(
             "deepgram.clients.listen.v1.rest.client.ListenRESTClient.transcribe_file",
             return_value=MagicMock(to_dict=lambda: mock_deepgram_response),
         ) as mock_transcribe:
             result = deepgram_provider.audio.transcriptions.create(
-                model="deepgram:nova-2", file="test_audio.mp3", options=options
+                model="deepgram:nova-2",
+                file="test_audio.mp3",
+                language="en",
+                diarize=True,
+                punctuate=True,
             )
 
             mock_transcribe.assert_called_once()
