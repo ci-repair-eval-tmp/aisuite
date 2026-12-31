@@ -4,9 +4,10 @@ import numpy as np
 import queue
 import threading
 import time
-from typing import Union, BinaryIO, AsyncGenerator
+from typing import Union, BinaryIO, AsyncGenerator, Optional
 
 from aisuite.provider import Provider, ASRError, Audio
+from aisuite.framework.parameter_mapper import ParameterMapper
 from aisuite.framework.message import (
     TranscriptionResult,
     Segment,
@@ -14,6 +15,7 @@ from aisuite.framework.message import (
     Alternative,
     Channel,
     StreamingTranscriptionChunk,
+    TranscriptionOptions,
 )
 
 
@@ -72,6 +74,7 @@ class DeepgramAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             **kwargs,
         ) -> TranscriptionResult:
             """
@@ -82,6 +85,9 @@ class DeepgramAudio(Audio):
             """
             try:
                 from deepgram import PrerecordedOptions
+
+                if options is not None:
+                    kwargs = ParameterMapper.map_to_deepgram(options)
 
                 # Add model to params and set defaults
                 kwargs["model"] = model
@@ -109,6 +115,7 @@ class DeepgramAudio(Audio):
             self,
             model: str,
             file: Union[str, BinaryIO],
+            options: Optional[TranscriptionOptions] = None,
             chunk_size_minutes: float = 3.0,
             **kwargs,
         ) -> AsyncGenerator[StreamingTranscriptionChunk, None]:
@@ -121,6 +128,9 @@ class DeepgramAudio(Audio):
             try:
                 from deepgram import LiveOptions
                 from deepgram.clients.listen import LiveTranscriptionEvents
+
+                if options is not None:
+                    kwargs = ParameterMapper.map_to_deepgram(options)
 
                 # Load and prepare audio
                 audio_data, sample_rate = await self._load_and_prepare_audio(file)
