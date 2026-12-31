@@ -117,13 +117,7 @@ class TestOpenAIASR:
     def test_audio_transcriptions_create_with_options(
         self, openai_provider, mock_openai_response
     ):
-        """Test audio transcription with TranscriptionOptions."""
-        options = TranscriptionOptions(
-            language="en",
-            include_word_timestamps=True,
-            enable_automatic_punctuation=True,
-        )
-
+        """Test audio transcription with provider-specific parameters."""
         with patch(
             "builtins.open", mock_open(read_data=b"fake audio data")
         ), patch.object(
@@ -132,7 +126,10 @@ class TestOpenAIASR:
             return_value=mock_openai_response,
         ) as mock_create:
             result = openai_provider.audio.transcriptions.create(
-                model="openai:whisper-1", file="test_audio.mp3", options=options
+                model="openai:whisper-1",
+                file="test_audio.mp3",
+                language="en",
+                timestamp_granularities=["word"],
             )
 
             mock_create.assert_called_once()
